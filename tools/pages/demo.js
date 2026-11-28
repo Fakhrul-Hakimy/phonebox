@@ -869,6 +869,9 @@
       window.__pbDemoFocus = { active: false, supported: true, remainingSec: 0, totalSec: 0, untilUtcMs: null, blockedSwitches: 0, blockedCloses: 0, blockTaskbar: true, windows: [] };
       return json(window.__pbDemoFocus);
     }
+    if (path === '/api/focus/switch' && method === 'POST') {
+      return json(window.__pbDemoFocus || { active: false, supported: true, remainingSec: 0, totalSec: 0, untilUtcMs: null, blockedSwitches: 0, blockedCloses: 0, blockTaskbar: true, windows: [] });
+    }
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
@@ -920,6 +923,29 @@
       if (player.track === 0) return json({ status: 'ok', title, artist, synced: DEMO_LYRICS.map(([s, l]) => `${stamp(s)} ${l}`).join('\n'), plain: DEMO_LYRICS.map((x) => x[1]).join('\n'), instrumental: false });
       if (player.track === 1) return json({ status: 'ok', title, artist, synced: null, plain: DEMO_LYRICS.slice(1, 7).map((x) => x[1]).join('\n'), instrumental: false });
       return json({ status: 'notfound', title, artist });
+    }
+    if (path === '/api/hadith') {
+      const lang = q.get('lang') === 'ms' ? 'ms' : 'en';
+      const off = Math.max(0, Number.parseInt(q.get('offset') || '0', 10) || 0);
+      const list = [
+        {
+          arabic: 'إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى',
+          en: 'Actions are judged only by intentions, and every person shall have only what they intended.',
+          ms: 'Sesungguhnya setiap amalan itu bergantung pada niat, dan sesungguhnya bagi setiap orang apa yang diniatkannya.',
+          reference: 'Sahih al-Bukhari (1) & Sahih Muslim (1907) · 40 Hadith al-Nawawi #1',
+          source: 'JAKIM MyHadith',
+        },
+        {
+          arabic: 'تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ',
+          en: 'Your smiling in the face of your brother is an act of charity.',
+          ms: 'Senyumanmu di hadapan saudaramu adalah satu sedekah bagimu.',
+          reference: "Jami' at-Tirmidhi (1956)",
+          source: 'JAKIM MyHadith',
+        },
+      ];
+      const idx = off % list.length;
+      const item = list[idx];
+      return json({ arabic: item.arabic, text: lang === 'ms' ? item.ms : item.en, reference: item.reference, source: item.source, title: null, link: null, index: idx, total: list.length, lang });
     }
     if (path === '/api/steam/avatar') {
       const ada = q.get('id') === '76561198000000001';

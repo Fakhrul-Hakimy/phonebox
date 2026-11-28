@@ -230,8 +230,17 @@ W['focus-lock'] = {
         barEl.firstElementChild.style.width = `${pct.toFixed(1)}%`;
 
         const wins = Array.isArray(state.windows) ? state.windows : [];
-        lockedList.replaceChildren(...wins.slice(0, 4).map((w) => h('span', 'fl-chip', w.app || w.title)));
-        if (wins.length > 4) lockedList.append(h('span', 'fl-chip', `+${wins.length - 4}`));
+        lockedList.replaceChildren(...wins.slice(0, 6).map((w) => {
+          const btn = h('button', 'fl-chip fl-chip-btn', w.app || w.title);
+          btn.type = 'button';
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            haptic();
+            api('/focus/switch?hwnd=' + encodeURIComponent(String(w.hwnd)), 'POST', 5000).catch(() => {});
+          });
+          return btn;
+        }));
+        if (wins.length > 6) lockedList.append(h('span', 'fl-chip', `+${wins.length - 6}`));
 
         const sw = state.blockedSwitches || 0;
         const cl = state.blockedCloses || 0;

@@ -234,3 +234,27 @@ test('a tap on a synced line plays the song from that line, after the timing off
   await expect(sixth).toHaveClass(/\bnow\b/);
   expect(errors).toEqual([]);
 });
+
+test('daily Hadith fallback shows a Malaysian Islamic authority reminder when no lyrics are found and cycles on tap', async ({ page }) => {
+  const errors = watchErrors(page);
+  await showPage(page, [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true, hadithFallback: true, hadithLang: 'ms' } }]);
+  const lyrics = page.locator('.w-lyrics');
+  // first demo track has timed lyrics -> Hadith is hidden and LRCLIB is shown
+  await expect(lyrics).toHaveClass(/timed/);
+  await expect(lyrics.locator('.ly-hadith')).toBeHidden();
+  await expect(lyrics.locator('.ly-credit')).toHaveText('LRCLIB');
+
+  // skip to third demo track (no lyrics found) -> switches to Bahasa Melayu Hadith from JAKIM MyHadith
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await expect(lyrics).toHaveClass(/hadith/, { timeout: 8000 });
+  await expect(lyrics.locator('.ly-hadith')).toBeVisible();
+  await expect(lyrics.locator('.ly-credit')).toHaveText('JAKIM MyHadith');
+  const firstText = await lyrics.locator('.ly-htext').textContent();
+  expect(firstText).toContain('niat');
+
+  // tapping cycles to the next Hadith reminder
+  await lyrics.locator('.ly-hadith').click();
+  await expect(lyrics.locator('.ly-htext')).not.toHaveText(firstText, { timeout: 5000 });
+  expect(errors).toEqual([]);
+});

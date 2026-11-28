@@ -145,6 +145,7 @@ AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton<HadithService>();
 builder.Services.AddSingleton(sp => new PrayerAudio(configDir, sp.GetRequiredService<ILogger<PrayerAudio>>()));
 builder.Services.AddSingleton(sp => new PrayerLock(configDir, sp.GetRequiredService<ILogger<PrayerLock>>()));
 AddMonitor<PrayerMonitor>(builder.Services);
@@ -550,6 +551,11 @@ app.MapPost("/api/focus/start", (int? minutes, string? hwnds, bool? blockTaskbar
     return r.Ok ? Results.Json(r.State) : Results.BadRequest(new { error = r.Error, state = r.State });
 });
 app.MapPost("/api/focus/stop", (FocusLock focus) => Results.Json(focus.Stop("turned off")));
+app.MapPost("/api/focus/switch", (string? hwnd, FocusLock focus) =>
+{
+    var r = focus.SwitchTo(hwnd);
+    return r.Ok ? Results.Json(r.State) : Results.BadRequest(new { error = r.Error, state = r.State });
+});
 
 app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
 {
@@ -895,6 +901,9 @@ app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor m
     if (shown?.App == "Internet Radio") shown = null;
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
+// Daily Hadith / Islamic reminder fallback for the Synced lyrics widget (JAKIM MyHadith & Pejabat Mufti WP).
+app.MapGet("/api/hadith", async (string? lang, int? offset, HadithService hadith, CancellationToken ct) =>
+    Results.Json(await hadith.GetAsync(lang, offset ?? 0, ct)));
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));

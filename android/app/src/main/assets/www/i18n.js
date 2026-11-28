@@ -15095,6 +15095,149 @@
   for (const [lang, entries] of Object.entries(FOCUS_LOCK_CATALOG)) {
     CATALOG[lang] = { ...CATALOG[lang], ...entries };
   }
+  const HADITH_CATALOG = {
+    "tr": {
+      "Show daily Hadith reminder when no lyrics": "Şarkı sözü yokken günlük Hadis hatırlatıcısı göster",
+      "Hadith language": "Hadis dili",
+      "English": "İngilizce",
+      "Bahasa Melayu": "Malayca"
+    },
+    "de": {
+      "Show daily Hadith reminder when no lyrics": "Tägliche Hadith-Erinnerung anzeigen, wenn kein Liedtext vorhanden ist",
+      "Hadith language": "Hadith-Sprache",
+      "English": "Englisch",
+      "Bahasa Melayu": "Malaiisch"
+    },
+    "fr": {
+      "Show daily Hadith reminder when no lyrics": "Afficher un rappel quotidien de Hadith sans paroles",
+      "Hadith language": "Langue du Hadith",
+      "English": "Anglais",
+      "Bahasa Melayu": "Malais"
+    },
+    "es": {
+      "Show daily Hadith reminder when no lyrics": "Mostrar recordatorio diario de Hadiz cuando no haya letra",
+      "Hadith language": "Idioma del Hadiz",
+      "English": "Inglés",
+      "Bahasa Melayu": "Malayo"
+    },
+    "it": {
+      "Show daily Hadith reminder when no lyrics": "Mostra promemoria giornaliero di Hadith quando non c'è il testo",
+      "Hadith language": "Lingua dell'Hadith",
+      "English": "Inglese",
+      "Bahasa Melayu": "Malese"
+    },
+    "pt": {
+      "Show daily Hadith reminder when no lyrics": "Mostrar lembrete diário de Hadith quando não houver letra",
+      "Hadith language": "Idioma do Hadith",
+      "English": "Inglês",
+      "Bahasa Melayu": "Malaio"
+    },
+    "pt-BR": {
+      "Show daily Hadith reminder when no lyrics": "Mostrar lembrete diário de Hadith quando não houver letra",
+      "Hadith language": "Idioma do Hadith",
+      "English": "Inglês",
+      "Bahasa Melayu": "Malaio"
+    },
+    "ro": {
+      "Show daily Hadith reminder when no lyrics": "Afișează memento zilnic de Hadith când nu există versuri",
+      "Hadith language": "Limba Hadith",
+      "English": "Engleză",
+      "Bahasa Melayu": "Malaieză"
+    },
+    "nl": {
+      "Show daily Hadith reminder when no lyrics": "Dagelijkse Hadith-herinnering tonen als er geen songtekst is",
+      "Hadith language": "Hadith-taal",
+      "English": "Engels",
+      "Bahasa Melayu": "Maleis"
+    },
+    "pl": {
+      "Show daily Hadith reminder when no lyrics": "Pokaż codzienne przypomnienie Hadis, gdy brak tekstu piosenki",
+      "Hadith language": "Język Hadis",
+      "English": "Angielski",
+      "Bahasa Melayu": "Malajski"
+    },
+    "ru": {
+      "Show daily Hadith reminder when no lyrics": "Показывать ежедневный хадис, когда нет текста песни",
+      "Hadith language": "Язык хадиса",
+      "English": "Английский",
+      "Bahasa Melayu": "Малайский"
+    },
+    "el": {
+      "Show daily Hadith reminder when no lyrics": "Εμφάνιση ημερήσιας υπενθύμισης Χαντίθ όταν δεν υπάρχουν στίχοι",
+      "Hadith language": "Γλώσσα Χαντίθ",
+      "English": "Αγγλικά",
+      "Bahasa Melayu": "Μαλαισιανά"
+    },
+    "vi": {
+      "Show daily Hadith reminder when no lyrics": "Hiển thị lời nhắc Hadith hằng ngày khi không có lời bài hát",
+      "Hadith language": "Ngôn ngữ Hadith",
+      "English": "Tiếng Anh",
+      "Bahasa Melayu": "Tiếng Mã Lai"
+    },
+    "zh": {
+      "Show daily Hadith reminder when no lyrics": "无歌词时显示每日圣训提醒",
+      "Hadith language": "圣训语言",
+      "English": "英语",
+      "Bahasa Melayu": "马来语"
+    },
+    "ja": {
+      "Show daily Hadith reminder when no lyrics": "歌詞がないときに毎日のハディースを表示",
+      "Hadith language": "ハディースの言語",
+      "English": "英語",
+      "Bahasa Melayu": "マレー語"
+    },
+    "ko": {
+      "Show daily Hadith reminder when no lyrics": "가사가 없을 때 매일 하디스 알림 표시",
+      "Hadith language": "하디스 언어",
+      "English": "영어",
+      "Bahasa Melayu": "말레이어"
+    },
+    "id": {
+      "Show daily Hadith reminder when no lyrics": "Tampilkan pengingat Hadis harian saat tidak ada lirik",
+      "Hadith language": "Bahasa Hadis",
+      "English": "Bahasa Inggris",
+      "Bahasa Melayu": "Bahasa Melayu"
+    },
+    "th": {
+      "Show daily Hadith reminder when no lyrics": "แสดงคำเตือนหะดีษประจำวันเมื่อไม่มีเนื้อเพลง",
+      "Hadith language": "ภาษาหะดีษ",
+      "English": "ภาษาอังกฤษ",
+      "Bahasa Melayu": "ภาษามลายู"
+    },
+    "uk": {
+      "Show daily Hadith reminder when no lyrics": "Показувати щоденний хадис, коли немає тексту пісні",
+      "Hadith language": "Мова хадису",
+      "English": "Англійська",
+      "Bahasa Melayu": "Малайська"
+    },
+    "hi": {
+      "Show daily Hadith reminder when no lyrics": "गीत के बोल न होने पर दैनिक हदीस अनुस्मारक दिखाएँ",
+      "Hadith language": "हदीस की भाषा",
+      "English": "अंग्रेज़ी",
+      "Bahasa Melayu": "मलय"
+    },
+    "cs": {
+      "Show daily Hadith reminder when no lyrics": "Zobrazit denní připomínku Hadísu, když není text písně",
+      "Hadith language": "Jazyk Hadísu",
+      "English": "Angličtina",
+      "Bahasa Melayu": "Malajština"
+    },
+    "ar": {
+      "Show daily Hadith reminder when no lyrics": "عرض حديث يومي عند عدم توفر كلمات الأغنية",
+      "Hadith language": "لغة الحديث",
+      "English": "الإنجليزية",
+      "Bahasa Melayu": "الملايوية"
+    },
+    "zh-Hant": {
+      "Show daily Hadith reminder when no lyrics": "無歌詞時顯示每日聖訓提醒",
+      "Hadith language": "聖訓語言",
+      "English": "英語",
+      "Bahasa Melayu": "馬來語"
+    }
+  };
+  for (const [lang, entries] of Object.entries(HADITH_CATALOG)) {
+    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

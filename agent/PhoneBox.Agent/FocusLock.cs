@@ -26,6 +26,7 @@ public sealed class FocusLock : BackgroundService
     private bool _blockTaskbar = true;
     private List<WindowInfo> _lockedWindows = [];
     private HashSet<long> _allowedHwnds = [];
+    private HashSet<string> _allowedApps = new(StringComparer.OrdinalIgnoreCase);
     private long _lastAllowedHwnd;
     private int _blockedSwitches;
     private int _blockedCloses;
@@ -34,8 +35,8 @@ public sealed class FocusLock : BackgroundService
     private Thread? _hookThread;
     private uint _hookThreadId;
     private volatile bool _stopHooks;
-    private bool _swallowingCloseClick;
-    private readonly HashSet<nint> _disabledCloseHwnds = [];
+    private bool _swallowingCaptionClick;
+    private readonly HashSet<nint> _disabledControlHwnds = [];
 #endif
 
     public sealed record WindowInfo(string Hwnd, string Title, string App, bool Minimized);
@@ -59,6 +60,10 @@ public sealed class FocusLock : BackgroundService
     internal Func<long>? TestGetForegroundHwnd { get; set; }
     internal Action<long>? TestBringToFront { get; set; }
     internal Action<long>? TestMinimizeWindow { get; set; }
+    internal Func<long, bool>? TestIsMinimized { get; set; }
+    internal Action<long>? TestRestoreWindow { get; set; }
+    internal Func<long, string?>? TestGetWindowProcessName { get; set; }
+    internal Func<long, string?>? TestGetWindowTitle { get; set; }
     internal Func<long, bool>? TestIsWindow { get; set; }
     internal Action<IReadOnlyList<long>>? TestHooksStarted { get; set; }
     internal Action? TestHooksStopped { get; set; }
@@ -153,6 +158,10 @@ public sealed class FocusLock : BackgroundService
         var until = now + clampedMin * 60_000L;
         var fg = GetForegroundHwndSafe();
         var initialFocus = parsedHwnds.Contains(fg) ? fg : parsedHwnds.First();
+        var apps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var w in selected)
+            if (!string.IsNullOrWhiteSpace(w.App))
+                apps.Add(w.App.Trim());
 
         lock (_gate)
         {
@@ -162,6 +171,7 @@ public sealed class FocusLock : BackgroundService
             _blockTaskbar = blockTaskbar ?? true;
             _lockedWindows = selected;
             _allowedHwnds = parsedHwnds;
+            _allowedApps = apps;
             _lastAllowedHwnd = initialFocus;
             _blockedSwitches = 0;
             _blockedCloses = 0;
@@ -170,8 +180,72 @@ public sealed class FocusLock : BackgroundService
         _log.LogInformation("Force focus mode started for {Minutes}m locking {Count} window(s): {Apps}",
             clampedMin, selected.Count, string.Join(", ", selected.Select(w => w.App).Distinct()));
 
+        // Ensure any allowed window that started minimized is immediately restored and usable.
+        foreach (var h in parsedHwnds)
+        {
+            if (IsWindowMinimizedSafe(h))
+                RestoreWindowSafe(h);
+        }
+
         StartEnforcement(parsedHwnds.ToList());
         return new(true, null, Snapshot());
+    }
+
+    public ActionResult SwitchTo(string? hwndStr)
+    {
+        if (string.IsNullOrWhiteSpace(hwndStr) || !long.TryParse(hwndStr.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var target) || target == 0)
+            return new(false, "Invalid window handle.", Snapshot());
+
+        lock (_gate)
+        {
+            if (!_active || _untilUtcMs <= ClockUtcMs())
+                return new(false, "Focus mode is not active.", Snapshot());
+            if (!_allowedHwnds.Contains(target))
+                return new(false, "Window is not in the allowed focus list.", Snapshot());
+            _lastAllowedHwnd = target;
+        }
+
+        if (IsWindowMinimizedSafe(target))
+            RestoreWindowSafe(target);
+        BringToFrontSafe(target);
+        return new(true, null, Snapshot());
+    }
+
+    /// <summary>Cycles focus to the next (or previous) allowed window without exposing disallowed apps.</summary>
+    internal bool CycleAllowedWindow(bool reverse = false)
+    {
+        List<long> ordered;
+        long current;
+        lock (_gate)
+        {
+            if (!_active || _untilUtcMs <= ClockUtcMs() || _allowedHwnds.Count < 2)
+                return false;
+            ordered = _lockedWindows
+                .Select(w => long.TryParse(w.Hwnd, NumberStyles.Integer, CultureInfo.InvariantCulture, out var h) ? h : 0L)
+                .Where(h => h != 0 && _allowedHwnds.Contains(h))
+                .Distinct()
+                .ToList();
+            foreach (var h in _allowedHwnds)
+                if (!ordered.Contains(h)) ordered.Add(h);
+            current = _lastAllowedHwnd;
+        }
+
+        var alive = ordered.Where(IsWindowAliveSafe).ToList();
+        if (alive.Count < 2) return false;
+
+        var fg = GetForegroundHwndSafe();
+        if (alive.Contains(fg)) current = fg;
+        var idx = alive.IndexOf(current);
+        var nextIdx = idx < 0
+            ? 0
+            : (idx + (reverse ? -1 : 1) + alive.Count) % alive.Count;
+        var next = alive[nextIdx];
+
+        lock (_gate) _lastAllowedHwnd = next;
+        if (IsWindowMinimizedSafe(next))
+            RestoreWindowSafe(next);
+        BringToFrontSafe(next);
+        return true;
     }
 
     public FocusSnapshot Stop(string reason = "turned off")
@@ -185,6 +259,7 @@ public sealed class FocusLock : BackgroundService
             _untilUtcMs = 0;
             _lockedWindows = [];
             _allowedHwnds = [];
+            _allowedApps = new(StringComparer.OrdinalIgnoreCase);
             _lastAllowedHwnd = 0;
             _blockedSwitches = 0;
             _blockedCloses = 0;
@@ -266,6 +341,17 @@ public sealed class FocusLock : BackgroundService
             allowed = alive.ToHashSet();
         }
 
+        // Close the minimize loophole: any allowed window that somehow got minimized is restored immediately.
+        foreach (var h in alive)
+        {
+            if (IsWindowMinimizedSafe(h))
+            {
+                RestoreWindowSafe(h);
+                if (h == lastAllowed)
+                    BringToFrontSafe(h);
+            }
+        }
+
         var fg = GetForegroundHwndSafe();
         if (fg == 0) return;
 
@@ -277,6 +363,10 @@ public sealed class FocusLock : BackgroundService
 
         // Allow transient owned dialogs/popups belonging to a locked window (e.g. Save dialog, browser menu).
         if (IsOwnedByAllowed(fg, allowed)) return;
+
+        // If the user opened another window of an already-allowed program (e.g. a second Brave/VS Code window),
+        // admit it so they can open and switch between allowed programs while still blocking close/minimize.
+        if (TryAdmitAllowedAppWindow(fg)) return;
 
         // Unauthorized window took focus -> push it away and snap back to the last allowed window!
         lock (_gate) _blockedSwitches++;
@@ -294,6 +384,95 @@ public sealed class FocusLock : BackgroundService
         var closeWidth = (int)Math.Round(54.0 * dpiScale);
         var closeHeight = (int)Math.Round(42.0 * dpiScale);
         return x >= right - closeWidth && x <= right && y >= top && y <= top + closeHeight;
+    }
+
+    /// <summary>Evaluates whether a click at (x, y) lies inside a window's top-right minimize (–) button zone (leaving maximize working).</summary>
+    internal static bool IsPointInMinimizeButton(int x, int y, int left, int top, int right, int bottom, double dpiScale = 1.0)
+    {
+        if (right <= left || bottom <= top) return false;
+        var minRight = right - (int)Math.Round(96.0 * dpiScale);
+        var minLeft = right - (int)Math.Round(148.0 * dpiScale);
+        var captionHeight = (int)Math.Round(42.0 * dpiScale);
+        return x >= minLeft && x <= minRight && y >= top && y <= top + captionHeight;
+    }
+
+    private bool TryAdmitAllowedAppWindow(long hwnd)
+    {
+        if (hwnd == 0 || IsShellWindowSafe(hwnd)) return false;
+        var app = GetProcessNameSafe(hwnd);
+        if (string.IsNullOrWhiteSpace(app)) return false;
+
+        lock (_gate)
+        {
+            if (!_active || !_allowedApps.Contains(app)) return false;
+            if (_allowedHwnds.Add(hwnd))
+            {
+                var title = GetWindowTitleSafe(hwnd);
+                if (string.IsNullOrWhiteSpace(title)) title = app;
+                _lockedWindows.Add(new WindowInfo(hwnd.ToString(CultureInfo.InvariantCulture), title, app, false));
+            }
+            _lastAllowedHwnd = hwnd;
+        }
+
+#if WINDOWS
+        if (TestHooksStarted is null)
+            DisableWindowControls([hwnd]);
+#endif
+        return true;
+    }
+
+    private bool IsWindowMinimizedSafe(long hwnd)
+    {
+        if (TestIsMinimized is { } hook) return hook(hwnd);
+#if WINDOWS
+        return hwnd != 0 && IsIconic((nint)hwnd);
+#else
+        return false;
+#endif
+    }
+
+    private void RestoreWindowSafe(long hwnd)
+    {
+        if (TestRestoreWindow is { } hook) { hook(hwnd); return; }
+#if WINDOWS
+        if (hwnd != 0) ShowWindowAsync((nint)hwnd, SW_RESTORE);
+#endif
+    }
+
+    private string? GetProcessNameSafe(long hwnd)
+    {
+        if (TestGetWindowProcessName is { } hook) return hook(hwnd);
+#if WINDOWS
+        if (hwnd == 0) return null;
+        try
+        {
+            GetWindowThreadProcessId((nint)hwnd, out var pid);
+            if (pid == 0 || pid == Environment.ProcessId) return null;
+            using var p = Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch
+        {
+            return null;
+        }
+#else
+        return null;
+#endif
+    }
+
+    private string? GetWindowTitleSafe(long hwnd)
+    {
+        if (TestGetWindowTitle is { } hook) return hook(hwnd);
+#if WINDOWS
+        if (hwnd == 0) return null;
+        var len = GetWindowTextLength((nint)hwnd);
+        if (len <= 0) return null;
+        var sb = new StringBuilder(len + 1);
+        GetWindowText((nint)hwnd, sb, sb.Capacity);
+        return sb.ToString().Trim();
+#else
+        return null;
+#endif
     }
 
     private long GetForegroundHwndSafe()
@@ -373,7 +552,7 @@ public sealed class FocusLock : BackgroundService
     {
         if (TestHooksStarted is { } hook) { hook(hwnds); return; }
 #if WINDOWS
-        DisableCloseButtons(hwnds);
+        DisableWindowControls(hwnds);
         StartHookThread();
 #endif
     }
@@ -383,7 +562,7 @@ public sealed class FocusLock : BackgroundService
         if (TestHooksStopped is { } hook) { hook(); return; }
 #if WINDOWS
         StopHookThread();
-        RestoreCloseButtons();
+        RestoreWindowControls();
 #endif
     }
 
@@ -394,7 +573,7 @@ public sealed class FocusLock : BackgroundService
     }
 
 #if WINDOWS
-    private void DisableCloseButtons(IReadOnlyList<long> hwnds)
+    private void DisableWindowControls(IReadOnlyList<long> hwnds)
     {
         lock (_gate)
         {
@@ -406,19 +585,20 @@ public sealed class FocusLock : BackgroundService
                 if (menu != IntPtr.Zero)
                 {
                     EnableMenuItem(menu, SC_CLOSE, MF_BYCOMMAND | MF_GRAYED | MF_DISABLED);
-                    _disabledCloseHwnds.Add(h);
+                    EnableMenuItem(menu, SC_MINIMIZE, MF_BYCOMMAND | MF_GRAYED | MF_DISABLED);
+                    _disabledControlHwnds.Add(h);
                 }
             }
         }
     }
 
-    private void RestoreCloseButtons()
+    private void RestoreWindowControls()
     {
         List<nint> list;
         lock (_gate)
         {
-            list = _disabledCloseHwnds.ToList();
-            _disabledCloseHwnds.Clear();
+            list = _disabledControlHwnds.ToList();
+            _disabledControlHwnds.Clear();
         }
         foreach (var h in list)
         {
@@ -427,7 +607,10 @@ public sealed class FocusLock : BackgroundService
                 if (!IsWindow(h)) continue;
                 var menu = GetSystemMenu(h, false);
                 if (menu != IntPtr.Zero)
+                {
                     EnableMenuItem(menu, SC_CLOSE, MF_BYCOMMAND | MF_ENABLED);
+                    EnableMenuItem(menu, SC_MINIMIZE, MF_BYCOMMAND | MF_ENABLED);
+                }
             }
             catch { }
         }
@@ -508,9 +691,30 @@ public sealed class FocusLock : BackgroundService
                 return (IntPtr)1;
             }
 
-            // Block window-switching shortcuts: Win keys, Alt+Tab, Alt+Esc, Ctrl+Esc
+            // Alt+Tab: never show Windows' switcher (which exposes disallowed apps),
+            // but smoothly cycle between allowed windows when 2+ windows are allowed!
+            if (altDown && vk == System.Windows.Forms.Keys.Tab)
+            {
+                if ((int)wParam is WM_KEYDOWN or WM_SYSKEYDOWN)
+                {
+                    int allowedCount;
+                    lock (_gate) allowedCount = _allowedHwnds.Count;
+                    if (allowedCount >= 2)
+                    {
+                        var rev = shiftDown;
+                        ThreadPool.QueueUserWorkItem(_ => CycleAllowedWindow(rev));
+                    }
+                    else
+                    {
+                        lock (_gate) _blockedSwitches++;
+                    }
+                }
+                return (IntPtr)1;
+            }
+
+            // Block global shell / minimize / switcher shortcuts: Win keys (blocks Win+D/Win+M/Win+Down), Alt+Esc, Ctrl+Esc
             if (vk is System.Windows.Forms.Keys.LWin or System.Windows.Forms.Keys.RWin
-                || (altDown && vk is System.Windows.Forms.Keys.Tab or System.Windows.Forms.Keys.Escape)
+                || (altDown && vk == System.Windows.Forms.Keys.Escape)
                 || (ctrlDown && vk == System.Windows.Forms.Keys.Escape))
             {
                 if ((int)wParam is WM_KEYDOWN or WM_SYSKEYDOWN)
@@ -531,9 +735,9 @@ public sealed class FocusLock : BackgroundService
                 var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                 var pt = info.pt;
 
-                if (msg == WM_LBUTTONUP && _swallowingCloseClick)
+                if (msg == WM_LBUTTONUP && _swallowingCaptionClick)
                 {
-                    _swallowingCloseClick = false;
+                    _swallowingCaptionClick = false;
                     return (IntPtr)1;
                 }
 
@@ -543,7 +747,7 @@ public sealed class FocusLock : BackgroundService
 
                 if (target != IntPtr.Zero)
                 {
-                    // Optionally block taskbar clicks (prevents switching apps or right-click -> Close window)
+                    // Optionally block taskbar clicks (prevents switching to disallowed apps or right-click -> Close window)
                     bool blockBar;
                     HashSet<long> allowed;
                     lock (_gate)
@@ -559,15 +763,22 @@ public sealed class FocusLock : BackgroundService
                         return (IntPtr)1;
                     }
 
-                    // Block clicks on the top-right close (X) button of any locked window (including Brave / VS Code custom titlebars!)
+                    // Block clicks on the top-right close (X) AND minimize (–) buttons of any locked window
+                    // (including Brave / Chrome / VS Code custom titlebars!) while keeping maximize/restore working.
                     if (allowed.Contains(target.ToInt64()) && msg is WM_LBUTTONDOWN or WM_LBUTTONUP)
                     {
-                        if (IsCursorOnCloseButton(target, pt))
+                        var hitClose = IsCursorOnCloseButton(target, pt);
+                        var hitMin = !hitClose && IsCursorOnMinimizeButton(target, pt);
+                        if (hitClose || hitMin)
                         {
                             if (msg == WM_LBUTTONDOWN)
                             {
-                                _swallowingCloseClick = true;
-                                lock (_gate) _blockedCloses++;
+                                _swallowingCaptionClick = true;
+                                lock (_gate)
+                                {
+                                    if (hitClose) _blockedCloses++;
+                                    else _blockedSwitches++;
+                                }
                             }
                             return (IntPtr)1;
                         }
@@ -590,15 +801,35 @@ public sealed class FocusLock : BackgroundService
 
         // 2. Check top-right caption X button zone using exact visible DWM frame bounds (handles Brave / Chrome / VS Code!)
         if (!TryGetVisibleRect(hwnd, out var rect)) return false;
-        double dpiScale = 1.0;
+        var dpiScale = GetDpiScale(hwnd);
+        return IsPointInCloseButton(pt.x, pt.y, rect.Left, rect.Top, rect.Right, rect.Bottom, dpiScale);
+    }
+
+    private static bool IsCursorOnMinimizeButton(nint hwnd, POINT pt)
+    {
+        // 1. Check standard Win32 non-client hit test for the minimize button
+        var lParam = (nint)((pt.y << 16) | (pt.x & 0xFFFF));
+        if (SendMessageTimeout(hwnd, WM_NCHITTEST, IntPtr.Zero, lParam, SMTO_ABORTIFHUNG, 30, out var hit) != IntPtr.Zero
+            && hit.ToInt64() == HTMINBUTTON)
+        {
+            return true;
+        }
+
+        // 2. Check top-right caption minimize (–) zone for custom titlebar apps (Chromium / Electron / VS Code)
+        if (!TryGetVisibleRect(hwnd, out var rect)) return false;
+        var dpiScale = GetDpiScale(hwnd);
+        return IsPointInMinimizeButton(pt.x, pt.y, rect.Left, rect.Top, rect.Right, rect.Bottom, dpiScale);
+    }
+
+    private static double GetDpiScale(nint hwnd)
+    {
         try
         {
             var dpi = GetDpiForWindow(hwnd);
-            if (dpi >= 72) dpiScale = dpi / 96.0;
+            if (dpi >= 72) return dpi / 96.0;
         }
         catch { }
-
-        return IsPointInCloseButton(pt.x, pt.y, rect.Left, rect.Top, rect.Right, rect.Bottom, dpiScale);
+        return 1.0;
     }
 
     private static bool TryGetVisibleRect(nint hwnd, out RECT rect)
@@ -670,8 +901,10 @@ public sealed class FocusLock : BackgroundService
     private const int WM_MBUTTONUP = 0x0208;
     private const int WM_NCHITTEST = 0x0084;
     private const int WM_QUIT = 0x0012;
+    private const int HTMINBUTTON = 8;
     private const int HTCLOSE = 20;
     private const uint SMTO_ABORTIFHUNG = 0x0002;
+    private const uint SC_MINIMIZE = 0xF020;
     private const uint SC_CLOSE = 0xF060;
     private const uint MF_BYCOMMAND = 0x0000;
     private const uint MF_ENABLED = 0x0000;

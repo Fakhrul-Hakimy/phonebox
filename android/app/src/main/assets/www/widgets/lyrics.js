@@ -57,31 +57,96 @@ W.lyrics = {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     const list = h('div', 'ly-list');
     const note = h('div', 'ly-note');
-    box.append(h('div', 'w-title', o.title || t('w.lyrics.title')), list, note, h('div', 'ly-credit', 'LRCLIB'));
+    const hadithBox = h('div', 'ly-hadith');
+    hadithBox.hidden = true;
+    const creditEl = h('div', 'ly-credit', 'LRCLIB');
+    box.append(h('div', 'w-title', o.title || t('w.lyrics.title')), list, hadithBox, note, creditEl);
     const offset = Math.max(-5000, Math.min(5000, Number(o.offset) || 0)); // ms: a positive value shows the lines earlier
     const perPlayer = parsePlayerOffsets(o.playerOffsets); // a lead that depends on the player (Apple Music needs one, others don't)
     const plainToo = o.plain !== false;
+    const hadithOn = o.hadithFallback === true;
+    const hadithLang = o.hadithLang === 'ms' ? 'ms' : 'en';
     let track = '', result = null, lines = [], rows = [], shown = -2, loading = false, retryAt = 0, timedShown = null, requestGen = 0;
+    let hadith = null, hadithOffset = 0, hadithDay = '', hadithLoading = false, hadithReq = 0;
+    const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
     const trackKey = (m) => (m?.title && !m.phone ? [m.app, m.title, m.artist, m.album, m.durMs].join('\n') : ''); // the agent only knows the computer's songs
     // a player that reports no timeline (no length) gives no position to follow
     const hasPosition = () => Number(media?.durMs) > 0;
     const say = (text) => { note.textContent = text; note.hidden = !text; };
     const asPage = (texts) => texts.map((l) => h('div', 'ly-line' + (l.trim() ? '' : ' gap'), l.trim() || ' '));
+    const renderHadith = () => {
+      if (!hadith) return;
+      const parts = [];
+      if (hadith.arabic) {
+        const ar = h('div', 'ly-ar', hadith.arabic);
+        ar.dir = 'rtl';
+        ar.lang = 'ar';
+        parts.push(ar);
+      }
+      if (hadith.text) parts.push(h('div', 'ly-htext', hadith.text));
+      if (hadith.reference) parts.push(h('div', 'ly-href', hadith.reference));
+      hadithBox.replaceChildren(...parts);
+      creditEl.textContent = hadith.source || '';
+    };
+    const fetchHadith = async (nextOffset) => {
+      const req = ++hadithReq;
+      hadithLoading = true;
+      try {
+        const res = await api(`/hadith?lang=${encodeURIComponent(hadithLang)}&offset=${encodeURIComponent(String(nextOffset))}`, 'GET', 10_000);
+        if (req !== hadithReq) return;
+        if (res && typeof res === 'object' && res.text) {
+          hadith = res;
+          hadithDay = localDay();
+          if (box.classList.contains('hadith')) renderHadith();
+        }
+      } catch (_) {}
+      if (req === hadithReq) hadithLoading = false;
+    };
+    const showFallback = (fallbackNote) => {
+      list.replaceChildren();
+      if (!hadithOn) {
+        box.classList.remove('hadith');
+        hadithBox.hidden = true;
+        creditEl.textContent = 'LRCLIB';
+        say(fallbackNote);
+        return;
+      }
+      box.classList.add('hadith');
+      hadithBox.hidden = false;
+      say('');
+      if (hadith) renderHadith();
+      if (!hadithLoading && (!hadith || hadithDay !== localDay())) fetchHadith(hadithOffset);
+    };
+    if (hadithOn) {
+      hadithBox.tabIndex = 0;
+      hadithBox.setAttribute('role', 'button');
+      const nextHadith = () => {
+        haptic();
+        hadithOffset += 1;
+        fetchHadith(hadithOffset);
+      };
+      hadithBox.addEventListener('click', (e) => { e.stopPropagation(); nextHadith(); });
+      hadithBox.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextHadith(); }
+      });
+    }
     const paint = () => {
       rows = []; shown = -2; timedShown = null; seekable = null;
-      box.classList.remove('timed', 'plain');
-      if (!track) { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
+      box.classList.remove('timed', 'plain', 'hadith');
+      hadithBox.hidden = true;
+      creditEl.textContent = 'LRCLIB';
+      if (!track) { showFallback(t('w.lyrics.idle')); return; }
       if (loading || !result) { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
       const s = result.status;
-      if (s === 'off') { list.replaceChildren(); say(t('w.lyrics.off')); return; }
+      if (s === 'off') { showFallback(t('w.lyrics.off')); return; }
       // the agent found nothing to look up (a title that is all "(Official Video)", say): as with nothing playing
-      if (s === 'idle') { list.replaceChildren(); say(t('w.lyrics.idle')); return; }
+      if (s === 'idle') { showFallback(t('w.lyrics.idle')); return; }
       // an error, or a status this version of the panel does not know
-      if (s !== 'ok' && s !== 'notfound') { list.replaceChildren(); say(t('w.lyrics.error')); return; }
+      if (s !== 'ok' && s !== 'notfound') { showFallback(t('w.lyrics.error')); return; }
       if (s === 'notfound' || (s === 'ok' && !result.instrumental && !lines.length && !(plainToo && result.plain))) {
-        list.replaceChildren(); say(t('w.lyrics.notFound')); return;
+        showFallback(t('w.lyrics.notFound')); return;
       }
-      if (result.instrumental && !lines.length) { list.replaceChildren(); say(t('w.lyrics.instrumental')); return; }
+      if (result.instrumental && !lines.length) { showFallback(t('w.lyrics.instrumental')); return; }
       if (lines.length && hasPosition()) {
         box.classList.add('timed');
         timedShown = true;
@@ -172,6 +237,9 @@ W.lyrics = {
         if (key && result?.status === 'error' && !loading && Date.now() > retryAt) { fetchFor(key); return; }
         // the player started or stopped reporting a position: follow the lines, or show them as a page
         if (timedShown !== null && timedShown !== hasPosition()) { paint(); return; }
+        if (hadithOn && box.classList.contains('hadith') && hadithDay && hadithDay !== localDay() && !hadithLoading) {
+          fetchHadith(hadithOffset);
+        }
         if (kind === 'fast' || kind === 'state') follow();
       },
     };
