@@ -368,9 +368,9 @@ public sealed class FocusLock : BackgroundService
         // admit it so they can open and switch between allowed programs while still blocking close/minimize.
         if (TryAdmitAllowedAppWindow(fg)) return;
 
-        // Unauthorized window took focus -> push it away and snap back to the last allowed window!
+        // Unauthorized window took focus -> push it away (only if it's a normal minimizable app window, NEVER a Windows shell/taskbar/preview window!)
         lock (_gate) _blockedSwitches++;
-        if (!IsShellWindowSafe(fg))
+        if (CanSafelyMinimize(fg))
             MinimizeWindowSafe(fg);
 
         var target = allowed.Contains(lastAllowed) ? lastAllowed : alive[0];
@@ -521,8 +521,50 @@ public sealed class FocusLock : BackgroundService
     {
 #if WINDOWS
         if (TestGetForegroundHwnd is not null) return false;
-        var cls = GetWindowClassName((nint)hwnd);
-        return cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW" or "NotifyIconOverflowWindow";
+        if (hwnd == 0) return false;
+        var h = (nint)hwnd;
+        var cls = GetWindowClassName(h);
+        if (cls is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW"
+            or "NotifyIconOverflowWindow" or "TaskListThumbnailWnd" or "XamlExplorerHostIslandWindow"
+            or "TopLevelWindowForOverflowXamlIsland" or "Windows.UI.Core.CoreWindow"
+            or "Xaml_WindowedPopupClass" or "MultitaskingViewFrame" or "ForegroundStaging"
+            or "Shell_InputSwitchTopLevelWindow" or "MSTaskListWClass" or "MSTaskSwWClass")
+        {
+            return true;
+        }
+        var proc = GetProcessNameSafe(hwnd);
+        if (proc is not null && (
+            proc.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("SearchHost", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("SearchApp", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("TextInputHost", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("ShellHost", StringComparison.OrdinalIgnoreCase)
+            || proc.Equals("LockApp", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+        // Any explorer.exe window other than a regular File Explorer folder window (CabinetWClass) is a Windows shell/taskbar window.
+        if (proc is not null && proc.Equals("explorer", StringComparison.OrdinalIgnoreCase) && cls != "CabinetWClass")
+            return true;
+        return false;
+#else
+        return false;
+#endif
+    }
+
+    private bool CanSafelyMinimize(long hwnd)
+    {
+        if (TestMinimizeWindow is not null) return !IsShellWindowSafe(hwnd);
+#if WINDOWS
+        if (hwnd == 0 || IsShellWindowSafe(hwnd)) return false;
+        var h = (nint)hwnd;
+        if (!IsWindow(h) || !IsWindowVisible(h)) return false;
+        var style = GetWindowLong(h, GWL_STYLE);
+        if ((style & WS_MINIMIZEBOX) == 0) return false;
+        var exStyle = GetWindowLong(h, GWL_EXSTYLE);
+        if ((exStyle & WS_EX_TOOLWINDOW) != 0) return false;
+        return true;
 #else
         return false;
 #endif
@@ -605,12 +647,8 @@ public sealed class FocusLock : BackgroundService
             try
             {
                 if (!IsWindow(h)) continue;
-                var menu = GetSystemMenu(h, false);
-                if (menu != IntPtr.Zero)
-                {
-                    EnableMenuItem(menu, SC_CLOSE, MF_BYCOMMAND | MF_ENABLED);
-                    EnableMenuItem(menu, SC_MINIMIZE, MF_BYCOMMAND | MF_ENABLED);
-                }
+                // Revert the window's system menu back to its pristine Windows default (restores Close & Minimize cleanly)
+                GetSystemMenu(h, true);
             }
             catch { }
         }
@@ -634,12 +672,24 @@ public sealed class FocusLock : BackgroundService
         _stopHooks = true;
         var tid = _hookThreadId;
         if (tid != 0) PostThreadMessage(tid, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        var thread = _hookThread;
+        if (thread is not null && thread.IsAlive && thread != Thread.CurrentThread)
+        {
+            if (!thread.Join(500))
+            {
+                tid = _hookThreadId;
+                if (tid != 0) PostThreadMessage(tid, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+                thread.Join(300);
+            }
+        }
         _hookThread = null;
         _hookThreadId = 0;
     }
 
     private void RunHookLoop()
     {
+        // Force creation of this thread's message queue before publishing _hookThreadId so PostThreadMessage(WM_QUIT) can never miss.
+        PeekMessage(out _, IntPtr.Zero, 0, 0, PM_NOREMOVE);
         _hookThreadId = GetCurrentThreadId();
         IntPtr kbHook = IntPtr.Zero;
         IntPtr mouseHook = IntPtr.Zero;
@@ -648,6 +698,7 @@ public sealed class FocusLock : BackgroundService
 
         try
         {
+            if (_stopHooks) return;
             var mod = GetModuleHandle(null);
             kbHook = SetWindowsHookEx(WH_KEYBOARD_LL, kbProc, mod, 0);
             mouseHook = SetWindowsHookEx(WH_MOUSE_LL, mouseProc, mod, 0);
@@ -912,8 +963,11 @@ public sealed class FocusLock : BackgroundService
     private const uint MF_DISABLED = 0x0002;
     private const uint GA_ROOT = 2;
     private const uint GW_OWNER = 4;
+    private const int GWL_STYLE = -16;
     private const int GWL_EXSTYLE = -20;
+    private const int WS_MINIMIZEBOX = 0x00020000;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const uint PM_NOREMOVE = 0x0000;
     private const int SW_MINIMIZE = 6;
     private const int SW_RESTORE = 9;
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
@@ -979,6 +1033,7 @@ public sealed class FocusLock : BackgroundService
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+    [DllImport("user32.dll")] private static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
     [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG lpMsg);
     [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG lpMsg);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
