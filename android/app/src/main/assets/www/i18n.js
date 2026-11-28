@@ -14929,6 +14929,172 @@
   for (const [lang, entries] of Object.entries(PRAYER_CATALOG)) {
     CATALOG[lang] = { ...CATALOG[lang], ...entries };
   }
+  const FOCUS_LOCK_CATALOG = {
+    "tr": {
+      "Focus lock": "Odak kilidi",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Zorunlu odak modu: bilgisayarınızı seçilen süre boyunca açık pencerelerinize kilitler ve kapatılana ya da süre bitene kadar pencere değiştirmeyi veya kapatmayı (Alt+F4 ve X düğmesi dahil) engeller.",
+      "Default duration (minutes)": "Varsayılan süre (dakika)",
+      "Quick presets in minutes (one per line)": "Dakika cinsinden hızlı ön ayarlar (satır başına bir tane)",
+      "Block taskbar clicks while active": "Etkin iken görev çubuğu tıklamalarını engelle"
+    },
+    "de": {
+      "Focus lock": "Fokussperre",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Erzwungener Fokusmodus: Sperrt Ihren PC für die gewählte Dauer auf Ihre aktuell geöffneten Fenster und blockiert das Wechseln oder Schließen (inklusive Alt+F4 und X-Schaltfläche), bis er deaktiviert wird oder der Timer abläuft.",
+      "Default duration (minutes)": "Standarddauer (Minuten)",
+      "Quick presets in minutes (one per line)": "Schnellvorgaben in Minuten (eine pro Zeile)",
+      "Block taskbar clicks while active": "Klicks auf die Taskleiste sperren, solange aktiv"
+    },
+    "fr": {
+      "Focus lock": "Verrou de concentration",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Mode concentration forcée : verrouille votre PC sur vos fenêtres ouvertes pendant la durée choisie et bloque tout changement ou fermeture (y compris Alt+F4 et le bouton X) jusqu'à sa désactivation ou la fin du minuteur.",
+      "Default duration (minutes)": "Durée par défaut (minutes)",
+      "Quick presets in minutes (one per line)": "Préréglages rapides en minutes (un par ligne)",
+      "Block taskbar clicks while active": "Bloquer les clics sur la barre des tâches lorsqu'il est actif"
+    },
+    "es": {
+      "Focus lock": "Bloqueo de enfoque",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Modo de enfoque forzado: bloquea tu PC en las ventanas abiertas durante el tiempo elegido e impide cambiarlas o cerrarlas (incluidos Alt+F4 y el botón X) hasta desactivarlo o acabar el temporizador.",
+      "Default duration (minutes)": "Duración predeterminada (minutos)",
+      "Quick presets in minutes (one per line)": "Ajustes rápidos en minutos (uno por línea)",
+      "Block taskbar clicks while active": "Bloquear clics en la barra de tareas mientras esté activo"
+    },
+    "it": {
+      "Focus lock": "Blocco concentrazione",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Modalità concentrazione forzata: blocca il PC sulle finestre aperte per la durata scelta e impedisce di cambiarle o chiuderle (inclusi Alt+F4 e il pulsante X) finché non viene disattivata o scade il timer.",
+      "Default duration (minutes)": "Durata predefinita (minuti)",
+      "Quick presets in minutes (one per line)": "Preimpostazioni rapide in minuti (una per riga)",
+      "Block taskbar clicks while active": "Blocca i clic sulla barra delle applicazioni mentre è attivo"
+    },
+    "pt": {
+      "Focus lock": "Bloqueio de foco",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Modo de foco forçado: bloqueia o PC nas janelas abertas durante o tempo escolhido e impede mudar ou fechar janelas (incluindo Alt+F4 e o botão X) até ser desligado ou o temporizador terminar.",
+      "Default duration (minutes)": "Duração predefinida (minutos)",
+      "Quick presets in minutes (one per line)": "Predefinições rápidas em minutos (uma por linha)",
+      "Block taskbar clicks while active": "Bloquear cliques na barra de tarefas enquanto ativo"
+    },
+    "pt-BR": {
+      "Focus lock": "Bloqueio de foco",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Modo de foco forçado: trava o PC nas janelas abertas pelo tempo escolhido e bloqueia alternar ou fechar janelas (incluindo Alt+F4 e o botão X) até ser desligado ou o temporizador acabar.",
+      "Default duration (minutes)": "Duração padrão (minutos)",
+      "Quick presets in minutes (one per line)": "Atalhos rápidos em minutos (um por linha)",
+      "Block taskbar clicks while active": "Bloquear cliques na barra de tarefas enquanto ativo"
+    },
+    "ro": {
+      "Focus lock": "Blocare concentrare",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Mod concentrare forțată: blochează PC-ul pe ferestrele deschise pentru durata aleasă și împiedică schimbarea sau închiderea lor (inclusiv Alt+F4 și butonul X) până la oprire sau expirarea cronometrului.",
+      "Default duration (minutes)": "Durată implicită (minute)",
+      "Quick presets in minutes (one per line)": "Presetări rapide în minute (una pe linie)",
+      "Block taskbar clicks while active": "Blochează clicurile pe bara de activități cât este activ"
+    },
+    "nl": {
+      "Focus lock": "Focusvergrendeling",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Geforceerde focusmodus: vergrendelt uw pc op uw geopende vensters voor de gekozen duur en blokkeert wisselen of sluiten (inclusief Alt+F4 en de X-knop) tot deze wordt uitgeschakeld of de timer afloopt.",
+      "Default duration (minutes)": "Standaardduur (minuten)",
+      "Quick presets in minutes (one per line)": "Snelle voorinstellingen in minuten (één per regel)",
+      "Block taskbar clicks while active": "Klikken op de taakbalk blokkeren tijdens actief gebruik"
+    },
+    "pl": {
+      "Focus lock": "Blokada skupienia",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Wymuszony tryb skupienia: blokuje komputer na otwartych oknach na wybrany czas i uniemożliwia ich przełączanie lub zamykanie (w tym Alt+F4 i przycisk X) do wyłączenia lub zakończenia odliczania.",
+      "Default duration (minutes)": "Domyślny czas trwania (minuty)",
+      "Quick presets in minutes (one per line)": "Szybkie ustawienia w minutach (po jednym w wierszu)",
+      "Block taskbar clicks while active": "Blokuj kliknięcia paska zadań podczas działania"
+    },
+    "ru": {
+      "Focus lock": "Блокировка фокуса",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Режим принудительного фокуса: закрепляет ПК за текущими открытыми окнами на заданное время и блокирует переключение и закрытие окон (включая Alt+F4 и кнопку X) до отключения или окончания таймера.",
+      "Default duration (minutes)": "Длительность по умолчанию (минуты)",
+      "Quick presets in minutes (one per line)": "Быстрые интервалы в минутах (по одному в строке)",
+      "Block taskbar clicks while active": "Блокировать нажатия на панель задач во время работы"
+    },
+    "el": {
+      "Focus lock": "Κλείδωμα συγκέντρωσης",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Αναγκαστική λειτουργία συγκέντρωσης: κλειδώνει τον υπολογιστή στα ανοιχτά παράθυρά σας για την επιλεγμένη διάρκεια και εμποδίζει την εναλλαγή ή το κλείσιμο (συμπεριλαμβανομένων Alt+F4 και του κουμπιού X) έως ότου απενεργοποιηθεί ή λήξει ο χρόνος.",
+      "Default duration (minutes)": "Προεπιλεγμένη διάρκεια (λεπτά)",
+      "Quick presets in minutes (one per line)": "Γρήγορες προεπιλογές σε λεπτά (μία ανά γραμμή)",
+      "Block taskbar clicks while active": "Αποκλεισμός κλικ στη γραμμή εργασιών όσο είναι ενεργό"
+    },
+    "vi": {
+      "Focus lock": "Khóa tập trung",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Chế độ tập trung bắt buộc: khóa máy tính vào các cửa sổ đang mở trong thời gian đã chọn và chặn chuyển đổi hoặc đóng cửa sổ (kể cả Alt+F4 và nút X) cho đến khi tắt hoặc hết giờ.",
+      "Default duration (minutes)": "Thời lượng mặc định (phút)",
+      "Quick presets in minutes (one per line)": "Mức chọn nhanh theo phút (mỗi dòng một số)",
+      "Block taskbar clicks while active": "Chặn nhấn thanh tác vụ khi đang bật"
+    },
+    "zh": {
+      "Focus lock": "专注锁定",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "强制专注模式：在设定时间内将电脑锁定在当前打开的窗口中，禁止切换或关闭窗口（包括 Alt+F4 与关闭按钮 X），直到手动关闭或倒计时结束。",
+      "Default duration (minutes)": "默认时长（分钟）",
+      "Quick presets in minutes (one per line)": "快捷预设分钟数（每行一个）",
+      "Block taskbar clicks while active": "启用时屏蔽任务栏点击"
+    },
+    "ja": {
+      "Focus lock": "フォーカスロック",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "強制フォーカスモード：指定した時間、PCを現在開いているウィンドウに固定し、解除またはタイマー終了までウィンドウの切り替えや終了（Alt+F4や×ボタンを含む）をブロックします。",
+      "Default duration (minutes)": "既定の時間（分）",
+      "Quick presets in minutes (one per line)": "クイックプリセット（分・1行に1つ）",
+      "Block taskbar clicks while active": "有効中はタスクバーのクリックをブロック"
+    },
+    "ko": {
+      "Focus lock": "집중 잠금",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "강제 집중 모드: 지정한 시간 동안 PC를 현재 열린 창으로 고정하고, 끄거나 타이머가 끝날 때까지 창 전환과 닫기(Alt+F4 및 X 버튼 포함)를 차단합니다.",
+      "Default duration (minutes)": "기본 시간 (분)",
+      "Quick presets in minutes (one per line)": "빠른 프리셋 분 단위 (한 줄에 하나)",
+      "Block taskbar clicks while active": "활성화 중 작업 표시줄 클릭 차단"
+    },
+    "id": {
+      "Focus lock": "Kunci fokus",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Mode fokus paksa: mengunci PC ke jendela yang sedang terbuka selama durasi pilihan serta memblokir perpindahan atau penutupan jendela (termasuk Alt+F4 dan tombol X) hingga dimatikan atau waktu habis.",
+      "Default duration (minutes)": "Durasi bawaan (menit)",
+      "Quick presets in minutes (one per line)": "Preset cepat dalam menit (satu per baris)",
+      "Block taskbar clicks while active": "Blokir klik bilah tugas saat aktif"
+    },
+    "th": {
+      "Focus lock": "ล็อกโฟกัส",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "โหมดบังคับโฟกัส: ล็อกคอมพิวเตอร์ไว้กับหน้าต่างที่เปิดอยู่ตามเวลาที่กำหนด และบล็อกการสลับหรือปิดหน้าต่าง (รวมถึง Alt+F4 และปุ่ม X) จนกว่าจะปิดโหมดหรือหมดเวลา",
+      "Default duration (minutes)": "ระยะเวลาเริ่มต้น (นาที)",
+      "Quick presets in minutes (one per line)": "ค่าที่ตั้งไว้ด่วนเป็นนาที (หนึ่งค่าต่อบรรทัด)",
+      "Block taskbar clicks while active": "บล็อกการคลิกแถบงานขณะทำงาน"
+    },
+    "uk": {
+      "Focus lock": "Блокування фокусу",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Примусовий режим фокусу: закріплює ПК за відкритими вікнами на обраний час і блокує перемикання чи закриття вікон (включно з Alt+F4 та кнопкою X), доки режим не вимкнено або не спливе таймер.",
+      "Default duration (minutes)": "Тривалість за замовчуванням (хвилини)",
+      "Quick presets in minutes (one per line)": "Швидкі інтервали у хвилинах (по одному на рядок)",
+      "Block taskbar clicks while active": "Блокувати натискання на панель завдань під час роботи"
+    },
+    "hi": {
+      "Focus lock": "फ़ोकस लॉक",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "फोर्स फ़ोकस मोड: चुनी गई अवधि के लिए आपके पीसी को वर्तमान खुली विंडो पर लॉक करता है और बंद करने या टाइमर समाप्त होने तक विंडो बदलने या बंद करने (Alt+F4 और X बटन सहित) को रोकता है।",
+      "Default duration (minutes)": "डिफ़ॉल्ट अवधि (मिनट)",
+      "Quick presets in minutes (one per line)": "मिनटों में त्वरित प्रीसेट (प्रति पंक्ति एक)",
+      "Block taskbar clicks while active": "सक्रिय रहने पर टास्कबार क्लिक ब्लॉक करें"
+    },
+    "cs": {
+      "Focus lock": "Zámek soustředění",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "Vynucený režim soustředění: uzamkne počítač na aktuálně otevřená okna po zvolenou dobu a zablokuje jejich přepínání či zavírání (včetně Alt+F4 a tlačítka X), dokud se nevypne nebo nevyprší časovač.",
+      "Default duration (minutes)": "Výchozí délka (minuty)",
+      "Quick presets in minutes (one per line)": "Rychlé předvolby v minutách (jedna na řádek)",
+      "Block taskbar clicks while active": "Blokovat kliknutí na hlavní panel, když je aktivní"
+    },
+    "ar": {
+      "Focus lock": "قفل التركيز",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "وضع التركيز الإجباري: يثبّت الكمبيوتر على النوافذ المفتوحة حالياً للمدة المختارة ويمنع التبديل بين النوافذ أو إغلاقها (بما في ذلك Alt+F4 وزر X) حتى يتم إيقافه أو انتهاء المؤقت.",
+      "Default duration (minutes)": "المدة الافتراضية (بالدقائق)",
+      "Quick presets in minutes (one per line)": "إعدادات سريعة بالدقائق (قيمة في كل سطر)",
+      "Block taskbar clicks while active": "منع النقر على شريط المهام أثناء التشغيل"
+    },
+    "zh-Hant": {
+      "Focus lock": "專注鎖定",
+      "Force focus mode: locks your PC to your current open windows for a chosen duration and blocks switching or closing them (including Alt+F4 and the X button) until turned off or the timer ends.": "強制專注模式：在指定時間內將電腦鎖定於目前開啟的視窗，禁止切換或關閉視窗（包含 Alt+F4 與關閉按鈕 X），直到手動關閉或倒數結束。",
+      "Default duration (minutes)": "預設時長（分鐘）",
+      "Quick presets in minutes (one per line)": "快速預設分鐘數（每行一個）",
+      "Block taskbar clicks while active": "啟用時封鎖工作列點擊"
+    }
+  };
+  for (const [lang, entries] of Object.entries(FOCUS_LOCK_CATALOG)) {
+    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

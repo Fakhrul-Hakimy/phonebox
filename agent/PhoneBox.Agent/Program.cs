@@ -148,6 +148,7 @@ builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<Conf
 builder.Services.AddSingleton(sp => new PrayerAudio(configDir, sp.GetRequiredService<ILogger<PrayerAudio>>()));
 builder.Services.AddSingleton(sp => new PrayerLock(configDir, sp.GetRequiredService<ILogger<PrayerLock>>()));
 AddMonitor<PrayerMonitor>(builder.Services);
+AddMonitor<FocusLock>(builder.Services);
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
@@ -538,6 +539,16 @@ app.MapPost("/api/prayer/stop-test-sound", (PrayerAudio audio) =>
     audio.StopTest();
     return Results.Ok(new { ok = true });
 });
+
+// Force focus mode (Focus lock widget): locks the Windows desktop to selected open windows for a timed session.
+app.MapGet("/api/focus", (FocusLock focus) => Results.Json(focus.Snapshot()));
+app.MapGet("/api/focus/windows", (FocusLock focus) => Results.Json(new { windows = focus.ListOpenWindows(), supported = focus.IsSupported }));
+app.MapPost("/api/focus/start", (int? minutes, string? hwnds, bool? blockTaskbar, FocusLock focus) =>
+{
+    var r = focus.Start(minutes ?? FocusLock.DefaultMinutes, hwnds, blockTaskbar);
+    return r.Ok ? Results.Json(r.State) : Results.BadRequest(new { error = r.Error, state = r.State });
+});
+app.MapPost("/api/focus/stop", (FocusLock focus) => Results.Json(focus.Stop("turned off")));
 
 app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
 {

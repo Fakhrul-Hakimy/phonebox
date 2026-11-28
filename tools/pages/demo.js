@@ -833,6 +833,42 @@
       });
     }
     if (path === '/api/prayer/test-sound' || path === '/api/prayer/stop-test-sound') return json({ ok: true });
+    if (path === '/api/focus/windows') {
+      return json({
+        supported: true,
+        windows: [
+          { hwnd: '101', title: 'Brave — Documentation', app: 'brave', minimized: false },
+          { hwnd: '102', title: 'phonebox — Visual Studio Code', app: 'Code', minimized: false },
+          { hwnd: '103', title: 'Discord', app: 'Discord', minimized: true },
+        ],
+      });
+    }
+    if (path === '/api/focus') {
+      const f = window.__pbDemoFocus || { active: false, supported: true, remainingSec: 0, totalSec: 0, untilUtcMs: null, blockedSwitches: 0, blockedCloses: 0, blockTaskbar: true, windows: [] };
+      if (f.active && f.untilUtcMs && f.untilUtcMs <= now()) f.active = false;
+      return json(f);
+    }
+    if (path === '/api/focus/start' && method === 'POST') {
+      const mins = Math.max(1, Math.min(480, +(q.get('minutes') || 25)));
+      const all = [
+        { hwnd: '101', title: 'Brave — Documentation', app: 'brave', minimized: false },
+        { hwnd: '102', title: 'phonebox — Visual Studio Code', app: 'Code', minimized: false },
+        { hwnd: '103', title: 'Discord', app: 'Discord', minimized: true },
+      ];
+      const ids = (q.get('hwnds') || '').split(',').filter(Boolean);
+      const picked = ids.length ? all.filter((w) => ids.includes(w.hwnd)) : all.filter((w) => !w.minimized);
+      const t0 = now();
+      window.__pbDemoFocus = {
+        active: true, supported: true, startedUtcMs: t0, untilUtcMs: t0 + mins * 60_000,
+        remainingSec: mins * 60, totalSec: mins * 60, blockedSwitches: 0, blockedCloses: 0,
+        blockTaskbar: q.get('blockTaskbar') !== 'false', windows: picked,
+      };
+      return json(window.__pbDemoFocus);
+    }
+    if (path === '/api/focus/stop' && method === 'POST') {
+      window.__pbDemoFocus = { active: false, supported: true, remainingSec: 0, totalSec: 0, untilUtcMs: null, blockedSwitches: 0, blockedCloses: 0, blockTaskbar: true, windows: [] };
+      return json(window.__pbDemoFocus);
+    }
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
