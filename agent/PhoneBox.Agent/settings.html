@@ -2336,6 +2336,122 @@ function optionField(w, o, onValChange) {
     }
     case 'steam-games': return steamGamesEditor(w, o, set);
     case 'plex-playlists': return plexPlaylistsEditor(w, o, set);
+    case 'prayer-location': {
+      const mode = (w.options?.mode || 'malaysia') === 'global' ? 'global' : 'malaysia';
+      const CUSTOM = '\u0001custom';
+      const regionSel = h('select', { style: { flex: '1', minWidth: '0' } });
+      const placeSel = h('select', { style: { flex: '1', minWidth: '0' } });
+      const customRegion = h('input', { type: 'text', placeholder: tc('Country / Region'), value: w.options?.region || '' });
+      const customPlace = h('input', { type: 'text', placeholder: tc('City / Place'), value: w.options?.place || '' });
+      customRegion.hidden = true;
+      customPlace.hidden = true;
+      let groups = [];
+
+      const applyManual = () => {
+        set('region', customRegion.value.trim());
+        set('place', customPlace.value.trim());
+      };
+      customRegion.oninput = applyManual;
+      customPlace.oninput = applyManual;
+
+      const fillPlaces = (regionName, keepCurrent) => {
+        const grp = groups.find((g) => g.region === regionName) || groups[0];
+        const items = grp?.places || [];
+        const curPlace = keepCurrent ? String(w.options?.place || '') : '';
+        const found = items.find((p) => p.id === curPlace);
+        const opts = items.map((p) => h('option', { value: p.id, selected: p.id === (found ? found.id : items[0]?.id) }, p.label));
+        if (mode === 'global') opts.push(h('option', { value: CUSTOM, selected: !found && !!curPlace }, tc('Custom city…')));
+        placeSel.replaceChildren(...opts);
+        if (mode === 'global' && !found && curPlace) {
+          placeSel.value = CUSTOM;
+          customPlace.hidden = false;
+          customPlace.value = curPlace;
+        } else {
+          customPlace.hidden = true;
+          const chosen = found ? found.id : (items[0]?.id || '');
+          if (chosen && chosen !== w.options?.place) set('place', chosen);
+          if (grp && grp.region !== w.options?.region) set('region', grp.region);
+        }
+      };
+
+      regionSel.onchange = () => {
+        if (regionSel.value === CUSTOM) {
+          customRegion.hidden = false;
+          customPlace.hidden = false;
+          placeSel.hidden = true;
+          customRegion.focus();
+          return;
+        }
+        customRegion.hidden = true;
+        placeSel.hidden = false;
+        set('region', regionSel.value);
+        fillPlaces(regionSel.value, false);
+      };
+
+      placeSel.onchange = () => {
+        if (placeSel.value === CUSTOM) {
+          customPlace.hidden = false;
+          customPlace.focus();
+          return;
+        }
+        customPlace.hidden = true;
+        set('place', placeSel.value);
+      };
+
+      const renderCatalog = (data) => {
+        groups = (mode === 'malaysia' ? data?.malaysia : data?.global) || [];
+        const curRegion = String(w.options?.region || '');
+        const curPlace = String(w.options?.place || '');
+        const matchedGroup = groups.find((g) => g.region === curRegion)
+          || groups.find((g) => g.places.some((p) => p.id === curPlace));
+        const regionOpts = groups.map((g) => h('option', { value: g.region, selected: matchedGroup ? g.region === matchedGroup.region : false }, g.region));
+        if (mode === 'global') regionOpts.push(h('option', { value: CUSTOM, selected: !matchedGroup && !!curRegion }, tc('Other country…')));
+        regionSel.replaceChildren(...regionOpts);
+        if (mode === 'global' && !matchedGroup && curRegion) {
+          regionSel.value = CUSTOM;
+          customRegion.hidden = false;
+          customPlace.hidden = false;
+          placeSel.hidden = true;
+          customRegion.value = curRegion;
+          customPlace.value = curPlace;
+        } else {
+          const pickedRegion = matchedGroup?.region || groups[0]?.region || '';
+          regionSel.value = pickedRegion;
+          placeSel.hidden = false;
+          fillPlaces(pickedRegion, true);
+        }
+      };
+
+      const loadPlaces = () => {
+        if (window.__pbPrayerPlaces) { renderCatalog(window.__pbPrayerPlaces); return; }
+        fetch('/api/prayer/places').then((r) => r.ok ? r.json() : null).then((d) => {
+          if (!d) return;
+          window.__pbPrayerPlaces = d;
+          renderCatalog(d);
+        }).catch(() => {});
+      };
+      loadPlaces();
+      return field(
+        h('div', { style: { display: 'grid', gap: '6px' } },
+          regionSel,
+          customRegion,
+          placeSel,
+          customPlace
+        )
+      );
+    }
+    case 'prayer-sound': {
+      const inp = h('input', { type: 'text', value: v ?? '', placeholder: 'C:\\Users\\you\\Music\\adhan.mp3', oninput: (e) => set(o.key, e.target.value) });
+      const testBtn = h('button', { type: 'button', class: 'btn sm', onclick: () => {
+        const vol = Number(w.options?.soundVolume ?? 85);
+        const q = `?file=${encodeURIComponent(inp.value.trim())}&volume=${encodeURIComponent(String(vol))}`;
+        fetch('/api/prayer/test-sound' + q, { method: 'POST' }).catch(() => {});
+      } }, tc('Test sound'));
+      const stopBtn = h('button', { type: 'button', class: 'btn sm', onclick: () => {
+        fetch('/api/prayer/stop-test-sound', { method: 'POST' }).catch(() => {});
+      } }, tc('Stop'));
+      return field(inp, h('div', { class: 'row', style: { gap: '8px', marginTop: '6px' } }, testBtn, stopBtn));
+    }
     case 'shortcuts': {
       const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? x : []; };
       return field(h('div', { class: 'opts' }, ...cfg.shortcuts.map((s) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(s.id), onchange: (e) => {

@@ -536,6 +536,84 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
   .w-water-intake .chip-btn, .water-custom { min-height: 20px; }
 }
 
+/* ---------- prayer times ---------- */
+.w-prayer { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.w-prayer .w-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; }
+.pr-heading { white-space: nowrap; }
+.pr-loc-btn {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 66%;
+  padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border);
+  background: rgba(255, 255, 255, .05); color: var(--text); font: inherit;
+  font-size: 10.5px; text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+.pr-loc-btn:active { opacity: .75; }
+.pr-loc-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-loc-ico { width: 12px; height: 12px; flex: none; opacity: .75; }
+.pr-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+.pr-status {
+  padding: 6px 9px; border-radius: 10px; display: flex; flex-direction: column; gap: 4px;
+  font-size: 11.5px; font-weight: 600;
+}
+.pr-status.playing {
+  background: rgba(245, 158, 11, .16); border: 1px solid rgba(245, 158, 11, .45); color: #fde68a;
+}
+.pr-status.locked {
+  background: rgba(239, 68, 68, .16); border: 1px solid rgba(239, 68, 68, .5); color: #fecaca;
+}
+.pr-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pr-status-text { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-st-ico { width: 13px; height: 13px; flex: none; }
+.pr-status-timer { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.pr-status-bar { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.pr-status-bar i { display: block; height: 100%; background: #f87171; border-radius: 999px; transition: width .4s linear; }
+.pr-hero {
+  padding: 7px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 13%, rgba(255, 255, 255, .04));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.pr-hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10.5px; color: var(--muted); }
+.pr-next-cd { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pr-hero-main { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pr-next-name { font-size: clamp(14px, 11cqh, 22px); font-weight: 700; letter-spacing: -.01em; }
+.pr-next-time { font-size: clamp(14px, 11cqh, 22px); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+.pr-list {
+  display: grid; gap: 3px; flex: 1; min-height: 0; overflow-y: auto; align-content: start;
+}
+.pr-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 3px 7px; border-radius: 7px; font-size: clamp(10.5px, 6.2cqh, 13px);
+  background: rgba(255, 255, 255, .03);
+}
+.pr-item.next {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text); font-weight: 600;
+}
+.pr-item.active {
+  background: rgba(245, 158, 11, .2); color: #fde68a; font-weight: 700;
+}
+.pr-item.passed { opacity: .5; }
+.pr-item.optional { opacity: .72; font-style: italic; }
+.pr-item-time { font-variant-numeric: tabular-nums; }
+.pr-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-picker { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; }
+.pr-picker-modes { display: flex; gap: 6px; }
+.pr-picker-modes .chip-btn { flex: 1; margin: 0; min-height: 26px; }
+.pr-picker-modes .chip-btn.active { background: var(--accent); color: #0b1017; border-color: var(--accent); font-weight: 700; }
+.pr-sel, .pr-inp {
+  width: 100%; min-height: 28px; border-radius: 7px; border: 1px solid var(--border);
+  background: rgba(15, 23, 42, .85); color: var(--text); padding: 3px 7px; font: inherit; font-size: 11.5px;
+}
+.pr-picker-actions { display: flex; gap: 6px; margin-top: auto; }
+.pr-picker-actions .chip-btn { flex: 1; margin: 0; min-height: 28px; }
+.pr-picker-actions .pr-save { background: var(--accent); color: #0b1017; border-color: var(--accent); font-weight: 700; }
+@container (max-height: 145px) {
+  .w-prayer { padding: 6px 8px; gap: 4px; }
+  .pr-hero { padding: 4px 7px; }
+  .pr-list { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 3px; }
+  .pr-meta { display: none; }
+}
+
 /* ---------- chart & meters ---------- */
 .w-chart, .w-meters { padding: 9px 12px 0; display: flex; flex-direction: column; }
 .w-meters { padding-bottom: 10px; }

@@ -765,6 +765,74 @@
           { tool: 'Bash', detail: 'npm', at: n - 20e3, running: true },
         ] });
     }
+    if (path.startsWith('/api/widget/') && path.endsWith('/prayer-location') && method === 'POST') {
+      const parts = path.split('/');
+      const c = await config();
+      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
+      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
+      if (!w || w.type !== 'prayer') return json({ error: 'option not allowed' }, 400);
+      const mode = (q.get('mode') || 'malaysia').toLowerCase();
+      const region = (q.get('region') || '').trim();
+      const place = (q.get('place') || '').trim();
+      if (!place || (mode === 'global' && !region)) return json({ error: 'place is required' }, 400);
+      w.options = { ...(w.options || {}), mode, region, place, method: q.get('method') || '' };
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion() });
+    }
+    if (path === '/api/prayer/places') {
+      return json({
+        malaysia: [
+          { region: 'W.P. Kuala Lumpur', places: [{ id: 'WLY01', label: 'WLY01 — Kuala Lumpur, Putrajaya', lat: 3.139, lon: 101.687, method: 17 }] },
+          { region: 'Selangor', places: [
+            { id: 'SGR01', label: 'SGR01 — Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Shah Alam', lat: 3.073, lon: 101.518, method: 17 },
+            { id: 'SGR03', label: 'SGR03 — Klang, Kuala Langat', lat: 3.044, lon: 101.445, method: 17 },
+          ] },
+          { region: 'Johor', places: [{ id: 'JHR02', label: 'JHR02 — Johor Bahru, Kota Tinggi, Mersing, Kulai', lat: 1.493, lon: 103.741, method: 17 }] },
+          { region: 'Pulau Pinang', places: [{ id: 'PNG01', label: 'PNG01 — Seluruh Negeri Pulau Pinang', lat: 5.414, lon: 100.329, method: 17 }] },
+        ],
+        global: [
+          { region: 'Saudi Arabia', places: [{ id: 'Mecca', label: 'Mecca', lat: 21.422, lon: 39.826, method: 4 }, { id: 'Medina', label: 'Medina', lat: 24.467, lon: 39.611, method: 4 }] },
+          { region: 'Indonesia', places: [{ id: 'Jakarta', label: 'Jakarta', lat: -6.209, lon: 106.846, method: 20 }] },
+          { region: 'Singapore', places: [{ id: 'Singapore', label: 'Singapore', lat: 1.352, lon: 103.82, method: 11 }] },
+          { region: 'Turkey', places: [{ id: 'Istanbul', label: 'Istanbul', lat: 41.008, lon: 28.978, method: 13 }] },
+          { region: 'United Kingdom', places: [{ id: 'London', label: 'London', lat: 51.507, lon: -0.128, method: 3 }] },
+        ],
+      });
+    }
+    if (path === '/api/prayer') {
+      const c = await config();
+      const w = panelWidget(c, q.get('widget'), 'prayer') || shownWidgets(c).find((x) => x.type === 'prayer');
+      const o = w?.options || {};
+      const mode = o.mode || 'malaysia';
+      const region = o.region || (mode === 'malaysia' ? 'W.P. Kuala Lumpur' : 'Saudi Arabia');
+      const place = o.place || (mode === 'malaysia' ? 'WLY01' : 'Mecca');
+      const d = new Date();
+      const mk = (name, hh, mm, obligatory = true) => {
+        const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0, 0);
+        return { name, time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, epochMs: dt.getTime(), obligatory, passed: dt.getTime() <= d.getTime() };
+      };
+      const all = [mk('Fajr', 5, 45), ...(o.showSunrise ? [mk('Sunrise', 7, 2, false)] : []), mk('Dhuhr', 13, 12), mk('Asr', 16, 33), mk('Maghrib', 19, 18), mk('Isha', 20, 30)];
+      const next = all.find((p) => p.obligatory && !p.passed) || { ...mk('Fajr', 5, 45), epochMs: mk('Fajr', 5, 45).epochMs + 86400_000, tomorrow: true };
+      const sim = window.__pbDemoPrayerState || {};
+      return json({
+        date: d.toISOString().slice(0, 10),
+        hijri: '18 Jumada al-Akhirah 1448 AH',
+        mode, region, place,
+        placeLabel: mode === 'malaysia' ? `${place} · ${region}` : `${place}, ${region}`,
+        source: mode === 'malaysia' ? 'JAKIM e-Solat' : 'AlAdhan',
+        showSunrise: !!o.showSunrise,
+        soundEnabled: o.soundEnabled !== false,
+        lockPc: o.lockPc !== false,
+        lockMinutes: o.lockMinutes || 10,
+        status: sim.status || 'idle',
+        playingPrayer: sim.playingPrayer || null,
+        lockState: sim.lockState || { active: false, prayer: null, untilUtcMs: null, remainingSec: 0, totalSec: 0 },
+        next,
+        prayers: all,
+      });
+    }
+    if (path === '/api/prayer/test-sound' || path === '/api/prayer/stop-test-sound') return json({ ok: true });
     if (path === '/api/calendar') return json(calendar());
     if (path === '/api/docker') return json({ ...docker(), control: allows(await config(), (t) => t === 'docker') });
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }

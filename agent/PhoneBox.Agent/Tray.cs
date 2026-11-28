@@ -14,18 +14,20 @@ public sealed class Tray : IHostedService
     private readonly IHostApplicationLifetime _life;
     private readonly AdbReverse _adb;
     private readonly ConfigStore _config;
+    private readonly PrayerLock _prayerLock;
     private static readonly ResourceManager Strings = new("PhoneBox.Agent.TrayStrings", typeof(Tray).Assembly);
     private Thread? _thread;
     private ApplicationContext? _ctx;
     private Control? _invoker;
     private NotifyIcon? _icon;
 
-    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config)
+    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config, PrayerLock prayerLock)
     {
         SettingsUrl = endpoint.SettingsUrl;
         _life = life;
         _adb = adb;
         _config = config;
+        _prayerLock = prayerLock;
     }
 
     public Task StartAsync(CancellationToken ct)
@@ -83,7 +85,7 @@ public sealed class Tray : IHostedService
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(autostart);
         menu.Items.Add(new ToolStripSeparator());
-        var quit = menu.Items.Add("", null, (_, _) => _life.StopApplication());
+        var quit = menu.Items.Add("", null, (_, _) => { if (!_prayerLock.IsLocked) _life.StopApplication(); });
         menu.Opening += (_, _) =>
         {
             var culture = UiCulture();
@@ -94,6 +96,7 @@ public sealed class Tray : IHostedService
             openLog.Text = Text("openLog", culture);
             autostart.Text = Text("autostart", culture);
             quit.Text = Text("quit", culture);
+            quit.Enabled = !_prayerLock.IsLocked;
             status.Text = _adb.Connected
                 ? string.Format(culture, Text("connected", culture), _adb.Devices)
                 : Text("disconnected", culture);

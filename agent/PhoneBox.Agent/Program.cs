@@ -145,6 +145,9 @@ AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
+builder.Services.AddSingleton(sp => new PrayerAudio(configDir, sp.GetRequiredService<ILogger<PrayerAudio>>()));
+builder.Services.AddSingleton(sp => new PrayerLock(configDir, sp.GetRequiredService<ILogger<PrayerLock>>()));
+AddMonitor<PrayerMonitor>(builder.Services);
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
@@ -364,8 +367,9 @@ app.MapPost("/api/phone/install", async (UpdateService upd) =>
 app.MapPost("/api/update/check", async (UpdateService upd) => { await upd.CheckAsync(); return Results.Json(upd.Status()); });
 app.MapPost("/api/update/apply", (UpdateService upd) => { _ = Task.Run(() => upd.ApplyAsync()); return Results.Accepted(); });
 
-app.MapPost("/api/restart", (IHostApplicationLifetime life) =>
+app.MapPost("/api/restart", (IHostApplicationLifetime life, PrayerLock prayerLock) =>
 {
+    if (prayerLock.IsLocked) return Results.StatusCode(StatusCodes.Status423Locked);
     AppRestart.Requested = true;
     life.StopApplication();
     return Results.Ok();
@@ -501,6 +505,38 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
         409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
         _ => Results.BadRequest(new { error = r.Error }),
     };
+});
+
+// Narrow write path for the Prayer times widget: lets the phone panel pick the region and place (and mode/method).
+// Never touches soundFile, lockPc, or lockMinutes.
+app.MapPost("/api/widget/{pageId}/{widgetId}/prayer-location", (string pageId, string widgetId, string? mode, string? region, string? place, string? method, string? version, ConfigStore cfg) =>
+{
+    long? expected = long.TryParse(version, out var v) ? v : null;
+    PrayerLocationEdit.Result r;
+    lock (IconCommit) r = PrayerLocationEdit.Apply(cfg, pageId, widgetId, mode, region, place, method, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
+// Prayer times widget: today's times, next prayer, playback & PC lock state, plus the built-in region/place catalog.
+app.MapGet("/api/prayer", async (string? widget, HttpRequest req, PrayerMonitor prayer, CancellationToken ct) =>
+    Results.Json(await prayer.SnapshotAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, ct)));
+app.MapGet("/api/prayer/places", () => Results.Json(PrayerCatalog.ToApiPayload()));
+// Settings › Prayer times › Test sound (local only, not in Lan.AllowedOverLan): previews sound without locking the PC.
+app.MapPost("/api/prayer/test-sound", (string? file, int? volume, PrayerAudio audio, IHostApplicationLifetime life) =>
+{
+    _ = audio.PlayTestAsync(file, volume ?? 85, life.ApplicationStopping);
+    return Results.Ok(new { ok = true });
+});
+app.MapPost("/api/prayer/stop-test-sound", (PrayerAudio audio) =>
+{
+    audio.StopTest();
+    return Results.Ok(new { ok = true });
 });
 
 app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
