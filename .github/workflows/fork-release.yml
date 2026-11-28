@@ -70,13 +70,24 @@ jobs:
         id: sign
         env:
           KEYSTORE: ${{ secrets.PHONEBOX_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.PHONEBOX_STORE_PASSWORD }}
+          WANT_ALIAS: ${{ secrets.PHONEBOX_KEY_ALIAS }}
         run: |
           if [ -n "$KEYSTORE" ]; then
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            DETECTED=$(keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$STORE_PASS" 2>/dev/null \
+              | awk -F',' '/PrivateKeyEntry/{print $1; exit}' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)
+            ALIAS="$WANT_ALIAS"
+            if [ -n "$DETECTED" ] && [ "$DETECTED" != "$WANT_ALIAS" ]; then
+              echo "Detected keystore PrivateKeyEntry alias differs from PHONEBOX_KEY_ALIAS; using detected alias."
+              ALIAS="$DETECTED"
+            fi
             echo "store_file=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "key_alias=$ALIAS" >> "$GITHUB_OUTPUT"
             echo "Using persistent release keystore from repository secrets."
           else
             echo "store_file=" >> "$GITHUB_OUTPUT"
+            echo "key_alias=" >> "$GITHUB_OUTPUT"
             echo "::warning::PHONEBOX_KEYSTORE_BASE64 secret is not set; signing with ephemeral debug key (adb upgrade will need uninstall first unless you add a persistent keystore secret)."
           fi
       - name: Build Android APK
@@ -84,7 +95,7 @@ jobs:
         env:
           PHONEBOX_STORE_FILE: ${{ steps.sign.outputs.store_file }}
           PHONEBOX_STORE_PASSWORD: ${{ secrets.PHONEBOX_STORE_PASSWORD }}
-          PHONEBOX_KEY_ALIAS: ${{ secrets.PHONEBOX_KEY_ALIAS }}
+          PHONEBOX_KEY_ALIAS: ${{ steps.sign.outputs.key_alias }}
           PHONEBOX_KEY_PASSWORD: ${{ secrets.PHONEBOX_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
