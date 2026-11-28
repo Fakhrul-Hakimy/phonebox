@@ -256,5 +256,13 @@ test('daily Hadith fallback shows a Malaysian Islamic authority reminder when no
   // tapping cycles to the next Hadith reminder
   await lyrics.locator('.ly-hadith').click();
   await expect(lyrics.locator('.ly-htext')).not.toHaveText(firstText, { timeout: 5000 });
+
+  // go back to track 0 (timed lyrics), pause for > 5 seconds -> switches back to Hadith; resume -> back to synced lyrics
+  await page.evaluate(() => fetch('/agent/api/media/next', { method: 'POST' }));
+  await expect(lyrics).toHaveClass(/timed/, { timeout: 8000 });
+  await page.evaluate(() => fetch('/agent/api/media/pause', { method: 'POST' }));
+  await expect(lyrics).toHaveClass(/hadith/, { timeout: 8000 });
+  await page.evaluate(() => fetch('/agent/api/media/play', { method: 'POST' }));
+  await expect(lyrics).toHaveClass(/timed/, { timeout: 8000 });
   expect(errors).toEqual([]);
 });

@@ -68,6 +68,8 @@ W.lyrics = {
     const hadithLang = o.hadithLang === 'ms' ? 'ms' : 'en';
     let track = '', result = null, lines = [], rows = [], shown = -2, loading = false, retryAt = 0, timedShown = null, requestGen = 0;
     let hadith = null, hadithOffset = 0, hadithDay = '', hadithLoading = false, hadithReq = 0;
+    let pausedSince = 0, pausedFallback = false;
+    const PAUSE_FALLBACK_MS = 5000;
     const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
     const trackKey = (m) => (m?.title && !m.phone ? [m.app, m.title, m.artist, m.album, m.durMs].join('\n') : ''); // the agent only knows the computer's songs
     // a player that reports no timeline (no length) gives no position to follow
@@ -136,6 +138,7 @@ W.lyrics = {
       hadithBox.hidden = true;
       creditEl.textContent = 'LRCLIB';
       if (!track) { showFallback(t('w.lyrics.idle')); return; }
+      if (hadithOn && pausedFallback) { showFallback(t('w.lyrics.idle')); return; }
       if (loading || !result) { list.replaceChildren(); say(t('w.lyrics.loading')); return; }
       const s = result.status;
       if (s === 'off') { showFallback(t('w.lyrics.off')); return; }
@@ -225,15 +228,37 @@ W.lyrics = {
       lines = result.synced ? parseLrc(result.synced) : [];
       paint();
     };
+    const checkPauseFallback = () => {
+      if (!hadithOn) return false;
+      if (!track || !media || media.playing) {
+        pausedSince = 0;
+        if (pausedFallback) {
+          pausedFallback = false;
+          paint();
+          return true;
+        }
+        return false;
+      }
+      if (!pausedSince) pausedSince = Date.now();
+      if (!pausedFallback && Date.now() - pausedSince >= PAUSE_FALLBACK_MS) {
+        pausedFallback = true;
+        paint();
+        return true;
+      }
+      return false;
+    };
     paint(); // nothing playing yet: the idle note until the first update brings a track
     return {
       update(kind) {
         const key = trackKey(media);
         if (key !== track) {
           track = key;
+          pausedSince = (key && media && !media.playing) ? Date.now() : 0;
+          pausedFallback = false;
           if (key) fetchFor(key); else { result = null; lines = []; paint(); }
           return;
         }
+        if (checkPauseFallback()) return;
         if (key && result?.status === 'error' && !loading && Date.now() > retryAt) { fetchFor(key); return; }
         // the player started or stopped reporting a position: follow the lines, or show them as a page
         if (timedShown !== null && timedShown !== hasPosition()) { paint(); return; }
