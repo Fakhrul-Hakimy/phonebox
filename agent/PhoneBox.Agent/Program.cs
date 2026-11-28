@@ -524,8 +524,8 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/prayer-location", (string pageId, s
 });
 
 // Prayer times widget: today's times, next prayer, playback & PC lock state, plus the built-in region/place catalog.
-app.MapGet("/api/prayer", async (string? widget, HttpRequest req, PrayerMonitor prayer, CancellationToken ct) =>
-    Results.Json(await prayer.SnapshotAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, ct)));
+app.MapGet("/api/prayer", async (string? widget, string? mode, string? region, string? place, string? method, HttpRequest req, PrayerMonitor prayer, CancellationToken ct) =>
+    Results.Json(await prayer.SnapshotAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, ct, mode, region, place, method)));
 app.MapGet("/api/prayer/places", () => Results.Json(PrayerCatalog.ToApiPayload()));
 // Settings › Prayer times › Test sound (local only, not in Lan.AllowedOverLan): previews sound without locking the PC.
 app.MapPost("/api/prayer/test-sound", (string? file, int? volume, PrayerAudio audio, IHostApplicationLifetime life) =>

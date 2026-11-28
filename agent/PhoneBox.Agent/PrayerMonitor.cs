@@ -225,12 +225,34 @@ public sealed class PrayerMonitor : BackgroundService
         }
     }
 
-    public async Task<object> SnapshotAsync(string? deviceId, string? widgetKey, CancellationToken ct)
+    public async Task<object> SnapshotAsync(
+        string? deviceId,
+        string? widgetKey,
+        CancellationToken ct,
+        string? overrideMode = null,
+        string? overrideRegion = null,
+        string? overridePlace = null,
+        string? overrideMethod = null)
     {
         var cfg = _cfg.Get();
         var widget = PanelWidgets.Find(cfg, deviceId, widgetKey, "prayer")
             ?? cfg.Widgets(enabledPagesOnly: true).FirstOrDefault(w => w.Type == "prayer");
         var spec = SpecFrom(widget);
+        if (!string.IsNullOrWhiteSpace(overrideMode) && !string.IsNullOrWhiteSpace(overridePlace))
+        {
+            var m = overrideMode.Trim().ToLowerInvariant();
+            if (m is "malaysia" or "global")
+            {
+                var p = overridePlace.Trim();
+                var r = (overrideRegion ?? "").Trim();
+                if (m == "malaysia" && PrayerCatalog.FindMalaysiaZone(p) is { } mz)
+                {
+                    p = mz.Code;
+                    r = mz.Region;
+                }
+                spec = spec with { Mode = m, Region = r, Place = p, Method = (overrideMethod ?? "").Trim() };
+            }
+        }
         var now = Now();
         var schedule = await GetOrFetchDayAsync(spec, now, ct);
 

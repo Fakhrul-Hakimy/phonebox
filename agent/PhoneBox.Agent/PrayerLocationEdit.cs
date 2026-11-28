@@ -53,7 +53,7 @@ public static class PrayerLocationEdit
 
         var version = expectedVersion ?? cfg.Version;
         var json = JsonSerializer.Serialize(cfg.Get(), ConfigStore.WriteOpts);
-        var copy = JsonSerializer.Deserialize<AgentConfig>(json, ConfigStore.WriteOpts);
+        var copy = JsonSerializer.Deserialize<AgentConfig>(json, ConfigStore.ReadOpts);
         var page = copy?.Pages?.FirstOrDefault(p => p.Id == pageId);
         if (page is null) return new(404, "widget not found");
 
@@ -67,9 +67,23 @@ public static class PrayerLocationEdit
             if (stack?.Options is null || !stack.Options.TryGetValue("widgets", out var rawWidgets))
                 return new(404, "widget not found");
             var cards = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(rawWidgets.GetRawText());
-            var card = cards?.FirstOrDefault(c =>
-                c.TryGetValue("id", out var idEl) && idEl.GetString() == cardId &&
-                c.TryGetValue("type", out var typeEl) && typeEl.GetString() == "prayer");
+            Dictionary<string, JsonElement>? card = null;
+            if (cards is not null)
+            {
+                for (var i = 0; i < cards.Count; i++)
+                {
+                    var c = cards[i];
+                    var effectiveId = c.TryGetValue("id", out var idEl) && idEl.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(idEl.GetString())
+                        ? idEl.GetString()
+                        : "card-" + i;
+                    var isPrayer = c.TryGetValue("type", out var typeEl) && typeEl.ValueKind == JsonValueKind.String && typeEl.GetString() == "prayer";
+                    if (isPrayer && effectiveId == cardId)
+                    {
+                        card = c;
+                        break;
+                    }
+                }
+            }
             if (card is null) return new(404, "widget not found");
 
             var opts = card.TryGetValue("options", out var optEl) && optEl.ValueKind == JsonValueKind.Object

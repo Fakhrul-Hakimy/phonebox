@@ -278,6 +278,42 @@ public class PrayerTests
     }
 
     [Fact]
+    public void PrayerLocationEditWorksForSmartStackCardWithoutExplicitId()
+    {
+        var (cfg, dir) = MakeConfig("""
+        {
+          "pages": [{
+            "id": "home",
+            "title": "Home",
+            "enabled": true,
+            "widgets": [{
+              "id": "stack-1",
+              "type": "stack",
+              "options": {
+                "widgets": [
+                  { "type": "clock", "enabled": true },
+                  { "type": "prayer", "enabled": true, "options": { "mode": "malaysia", "place": "WLY01", "lockMinutes": 10 } }
+                ]
+              }
+            }]
+          }]
+        }
+        """);
+
+        try
+        {
+            var r = PrayerLocationEdit.Apply(cfg, "home", "stack-1:card-1", "malaysia", "Johor", "JHR02");
+            Assert.Equal(200, r.Status);
+            var stack = cfg.Get().Pages.First(p => p.Id == "home").Widgets!.First(x => x.Id == "stack-1");
+            var prayerCard = StackWidgets.Children(stack).First(c => c.Type == "prayer");
+            Assert.Equal("JHR02", prayerCard.Options!["place"].GetString());
+            Assert.Equal("Johor", prayerCard.Options!["region"].GetString());
+            Assert.Equal(10, prayerCard.Options!["lockMinutes"].GetInt32());
+        }
+        finally { Cleanup(dir); }
+    }
+
+    [Fact]
     public void SecurityRulesAllowPrayerApiAndStripSoundFileFromPublicConfig()
     {
         Assert.True(Lan.AllowedOverLan(new PathString("/api/prayer")));

@@ -246,7 +246,13 @@ W.prayer = {
 
     const fetchPrayer = async () => {
       try {
-        const res = await api('/prayer?widget=' + encodeURIComponent(widgetKey), 'GET', 8000);
+        let query = '/prayer?widget=' + encodeURIComponent(widgetKey);
+        if (PREVIEW || !w.id) {
+          query += '&mode=' + encodeURIComponent(o.mode || 'malaysia')
+            + '&region=' + encodeURIComponent(o.region || '')
+            + '&place=' + encodeURIComponent(o.place || '');
+        }
+        const res = await api(query, 'GET', 8000);
         if (res && Array.isArray(res.prayers)) {
           data = res;
           if (!PREVIEW) store.set(cacheKey, data);
@@ -257,6 +263,14 @@ W.prayer = {
         return false;
       }
       return false;
+    };
+
+    const postLocation = (chosenRegion, chosenPlace, version) => {
+      const q = `?mode=${encodeURIComponent(draftMode)}`
+        + `&region=${encodeURIComponent(chosenRegion)}`
+        + `&place=${encodeURIComponent(chosenPlace)}`
+        + `&version=${encodeURIComponent(version ?? '')}`;
+      return api(`/widget/${encodeURIComponent(page.id)}/${encodeURIComponent(w.id)}/prayer-location${q}`, 'POST', 8000);
     };
 
     saveBtn.addEventListener('click', async (e) => {
@@ -272,27 +286,56 @@ W.prayer = {
       saving = true;
       saveBtn.disabled = true;
       try {
-        const q = `?mode=${encodeURIComponent(draftMode)}`
-          + `&region=${encodeURIComponent(chosenRegion)}`
-          + `&place=${encodeURIComponent(chosenPlace)}`
-          + `&version=${encodeURIComponent(cfgVersion ?? '')}`;
+        if (PREVIEW || !w.id) {
+          o.mode = draftMode;
+          o.region = chosenRegion;
+          o.place = chosenPlace;
+          await setPickerOpen(false);
+          await fetchPrayer();
+          return;
+        }
         const mark = configMark();
-        const result = await api(`/widget/${encodeURIComponent(page.id)}/${encodeURIComponent(w.id)}/prayer-location${q}`, 'POST', 8000);
+        let result;
+        try {
+          result = await postLocation(chosenRegion, chosenPlace, cfgVersion);
+        } catch (err) {
+          if (err && err.status === 409) {
+            const current = await api('/config', 'GET', 8000).catch(() => null);
+            result = await postLocation(chosenRegion, chosenPlace, current?.version ?? '');
+          } else {
+            throw err;
+          }
+        }
         o.mode = draftMode;
         o.region = chosenRegion;
         o.place = chosenPlace;
         if (!configReadSince(mark)) {
-          const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
-          if (saved) {
-            saved.options = { ...(saved.options || {}), mode: draftMode, region: chosenRegion, place: chosenPlace };
-            store.set('cfg', cfg);
+          const pg = (cfg.pages || []).find((p) => p.id === page.id);
+          const colon = String(w.id || '').indexOf(':');
+          if (colon > 0) {
+            const stackId = w.id.slice(0, colon);
+            const cardId = w.id.slice(colon + 1);
+            const stack = pg?.widgets?.find((x) => x.id === stackId && x.type === 'stack');
+            const cards = Array.isArray(stack?.options?.widgets) ? stack.options.widgets : null;
+            const card = cards?.find((c, idx) => (c.id || `card-${idx}`) === cardId && c.type === 'prayer');
+            if (card) {
+              card.options = { ...(card.options || {}), mode: draftMode, region: chosenRegion, place: chosenPlace };
+              store.set('cfg', cfg);
+            }
+          } else {
+            const saved = pg?.widgets?.find((x) => x.id === w.id);
+            if (saved) {
+              saved.options = { ...(saved.options || {}), mode: draftMode, region: chosenRegion, place: chosenPlace };
+              store.set('cfg', cfg);
+            }
           }
           localWriteStored(result?.version);
         }
         await setPickerOpen(false);
         await fetchPrayer();
-      } catch (_) {
-        toast(text('Could not save prayer location'), 'error', text('Prayer times'), 5);
+      } catch (err) {
+        const detail = err?.status ? ` (HTTP ${err.status})` : '';
+        toast(text('Could not save prayer location') + detail, 'error', text('Prayer times'), 5);
       } finally {
         saving = false;
         saveBtn.disabled = false;
